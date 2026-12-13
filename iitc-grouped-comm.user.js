@@ -102,6 +102,19 @@ function wrapper(plugin_info) {
             return true;
         }
 
+        function getPortalKey(portalMarkup) {
+            return `${portalMarkup[1].latE6},${portalMarkup[1].lngE6}`;
+        }
+
+        function getLinkKey(fromPortalMarkup, toPortalMarkup) {
+            return `${getPortalKey(fromPortalMarkup)}-${getPortalKey(toPortalMarkup)}`;
+        }
+
+        function incrementPortalValue(map, portalMarkup) {
+            const portalKey = getPortalKey(portalMarkup);
+            map.set(portalKey, (map.get(portalKey) ?? 0) + 1);
+        }
+
         function getActions(msgs) {
             let portalsCaptured = 0;
             let resonatorsDeployed = 0;
@@ -109,32 +122,57 @@ function wrapper(plugin_info) {
             let fieldsCreated = 0;
             let fieldsCreatedMU = [];
             let kineticCapsulesReady = 0;
+            let resonatorsDestroyed = 0;
+            let portalsNeutralized = 0;
+            let linksDestroyed = new Set();
+            let fieldsDestroyed = 0;
+            let fieldsDestroyedMU = 0;
+            let atPortalCounts = new Map();
 
             for (const msg of msgs) {
                 const markup = msg[4].markup;
                 if (markupMatches(markup, 'PLAYER', ' captured ', 'PORTAL')) {
                     portalsCaptured++;
+                    incrementPortalValue(atPortalCounts, markup[2]);
                 } else if (markupMatches(markup, 'PLAYER', ' deployed a Resonator on ', 'PORTAL')) {
                     resonatorsDeployed++;
+                    incrementPortalValue(atPortalCounts, markup[2]);
                 } else if (markupMatches(markup, 'PLAYER', ' linked ', 'PORTAL', ' to ', 'PORTAL')) {
                     linksCreated++;
+                    incrementPortalValue(atPortalCounts, markup[2]);
+                    incrementPortalValue(atPortalCounts, markup[4]);
                 } else if (markupMatches(markup, 'FACTION', ' agent ', 'PLAYER', ' linked from ', 'PORTAL', ' to ', 'PORTAL')) {
                     linksCreated++;
+                    incrementPortalValue(atPortalCounts, markup[4]);
+                    incrementPortalValue(atPortalCounts, markup[6]);
                 } else if (markupMatches(markup, 'FACTION', ' agent ', 'PLAYER', ' created a Control Field @', 'PORTAL', ' +', 'TEXT', ' MUs')) {
                     fieldsCreated++;
                     fieldsCreatedMU.push(Number(markup[6][1].plain));
+                    incrementPortalValue(atPortalCounts, markup[4]);
                 } else if (markupMatches(markup, 'PLAYER', ' destroyed a Resonator on ', 'PORTAL')) {
-                    // Not handled for now
+                    resonatorsDestroyed++;
+                    incrementPortalValue(atPortalCounts, markup[2]);
                 } else if (markupMatches(markup, 'Agent ', 'PLAYER', ' destroyed the ', 'FACTION', ' Link ', 'PORTAL', ' to ', 'PORTAL')) {
-                    // Not handled for now
+                    const fromPortalMarkup = markup[5];
+                    const toPortalMarkup = markup[7];
+                    incrementPortalValue(atPortalCounts, fromPortalMarkup);
+                    incrementPortalValue(atPortalCounts, toPortalMarkup);
+                    linksDestroyed.add(getLinkKey(fromPortalMarkup, toPortalMarkup));
                 } else if (markupMatches(markup, 'Agent ', 'PLAYER', ' destroyed the ', 'FACTION', ' Control Field @', 'PORTAL', ' -', 'TEXT', ' MUs')) {
-                    // Not handled for now
+                    incrementPortalValue(atPortalCounts, markup[5]);
+                    fieldsDestroyed++;
+                    fieldsDestroyedMU += Number(markup[7][1].plain);
                 } else if (markupMatches(markup, 'Your Portal ', 'PORTAL', ' is under attack by ', 'PLAYER')) {
-                    // Not handled for now
+                    incrementPortalValue(atPortalCounts, markup[1]);
                 } else if (markupMatches(markup, 'Your Portal ', 'PORTAL', ' neutralized by ', 'PLAYER')) {
-                    // Not handled for now
+                    portalsNeutralized++;
+                    incrementPortalValue(atPortalCounts, markup[1]);
                 } else if (markupMatches(markup, 'Your Link ', 'PORTAL', ' to ', 'PORTAL', ' destroyed by ', 'PLAYER')) {
-                    // Not handled for now
+                    const fromPortalMarkup = markup[1];
+                    const toPortalMarkup = markup[3];
+                    incrementPortalValue(atPortalCounts, fromPortalMarkup);
+                    incrementPortalValue(atPortalCounts, toPortalMarkup);
+                    linksDestroyed.add(getLinkKey(fromPortalMarkup, toPortalMarkup));
                 } else if (markupMatches(markup, 'Your Kinetic Capsule now ready.')) {
                     kineticCapsulesReady++;
                 } else {
@@ -148,7 +186,13 @@ function wrapper(plugin_info) {
                 linksCreated,
                 fieldsCreated,
                 fieldsCreatedMU,
-                kineticCapsulesReady
+                kineticCapsulesReady,
+                resonatorsDestroyed,
+                portalsNeutralized,
+                linksDestroyed,
+                fieldsDestroyed,
+                fieldsDestroyedMU,
+                atPortalCounts
             };
         }
 
@@ -192,6 +236,34 @@ function wrapper(plugin_info) {
                     type: 'expandable',
                     headerMarkup: msgs[0][4].markup.toSpliced(4, 1, ['TEXT', {plain: ` ${actions.linksCreated} portals`}])
                 };
+            }
+
+            const commonPortalEntry = actions.atPortalCounts.entries().find(([_, count]) => count === msgs.length);
+            if (commonPortalEntry && actions.resonatorsDestroyed === msgs.length) {
+                // A flipcard produces multiple resonator destroyed messages
+                return {
+                    type: 'headerOnly',
+                    headerMarkup: msgs[0][4].markup.toSpliced(1, 1, ['TEXT', {plain: ` destroyed ${actions.resonatorsDestroyed} Resonators on `}])
+                };
+            }
+
+            if (commonPortalEntry && actions.portalsNeutralized <= 1) {
+                const playerMarkup = msgs[0][4].markup.find(m => m[0] === 'PLAYER');
+                const portalMarkup = msgs[0][4].markup.find(m => getPortalKey(m) === commonPortalEntry[0]);
+                const fieldsText = actions.fieldsDestroyed ? ` and ${actions.fieldsDestroyed} fields (-${actions.fieldsDestroyedMU} MUs)` : '';
+                const linksAndFieldsText = `${actions.linksDestroyed.size} links${fieldsText}`;
+                debugger;
+                if (actions.portalsNeutralized === 1) {
+                    return {
+                        type: 'expandable',
+                        headerMarkup: [playerMarkup, ['TEXT', {plain: ' destroyed your Portal '}], portalMarkup, ['TEXT', {plain: ` with ${linksAndFieldsText}`}]]
+                    };
+                } else {
+                    return {
+                        type: 'expandable',
+                        headerMarkup: [playerMarkup, ['TEXT', {plain: ` destroyed ${linksAndFieldsText} on `}], portalMarkup]
+                    };
+                }
             }
 
             return {
