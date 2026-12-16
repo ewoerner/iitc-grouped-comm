@@ -256,7 +256,6 @@ function wrapper(plugin_info) {
                 const portalMarkup = msgs[0][4].markup.find(m => getPortalKey(m) === commonPortalEntry[0]);
                 const fieldsText = actions.fieldsDestroyed ? ` and ${actions.fieldsDestroyed} fields (-${actions.fieldsDestroyedMU} MUs)` : '';
                 const linksAndFieldsText = `${actions.linksDestroyed.size} links${fieldsText}`;
-                debugger;
                 if (actions.portalsNeutralized === 1) {
                     return {
                         type: 'expandable',
