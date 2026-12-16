@@ -106,6 +106,20 @@ function wrapper(plugin_info) {
             return ['TEXT', {plain}];
         }
 
+        IITC.comm.messageTransformFunctions.unshift(data => {
+            const markup = data.markup;
+            if (markupMatches(markup, 'Your Portal ', 'PORTAL', ' is under attack by ', 'PLAYER')) {
+                return [markup[3], textMarkup(' attacks your Portal '), markup[1]];
+            }
+            if (markupMatches(markup, 'Your Portal ', 'PORTAL', ' neutralized by ', 'PLAYER')) {
+                return [markup[3], textMarkup(' neutralized your Portal '), markup[1]];
+            }
+            if (markupMatches(markup, 'Your Link ', 'PORTAL', ' to ', 'PORTAL', ' destroyed by ', 'PLAYER')) {
+                return [markup[5], textMarkup(' destroyed your Link '), markup[1], markup[2], markup[3]];
+            }
+            return markup;
+        });
+
         function getPortalKey(portalMarkup) {
             return `${portalMarkup[1].latE6},${portalMarkup[1].lngE6}`;
         }
