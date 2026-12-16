@@ -102,6 +102,10 @@ function wrapper(plugin_info) {
             return true;
         }
 
+        function textMarkup(plain) {
+            return ['TEXT', {plain}];
+        }
+
         function getPortalKey(portalMarkup) {
             return `${portalMarkup[1].latE6},${portalMarkup[1].lngE6}`;
         }
@@ -209,7 +213,7 @@ function wrapper(plugin_info) {
                 // Combine multiple kinetic capsules
                 return {
                     type: 'headerOnly',
-                    headerMarkup: [['TEXT', {plain: `${actions.kineticCapsulesReady} Kinetic Capsules now ready.`}]]
+                    headerMarkup: [textMarkup(`${actions.kineticCapsulesReady} Kinetic Capsules now ready.`)]
                 };
             }
 
@@ -217,7 +221,7 @@ function wrapper(plugin_info) {
                 // Combine capture and associated resonator deployment into a single message
                 return {
                     type: 'headerOnly',
-                    headerMarkup: [...msgs[0][4].markup, ['TEXT', {plain: ' and deployed a resonator'}]]
+                    headerMarkup: [...msgs[0][4].markup, textMarkup(' and deployed a resonator')]
                 };
             }
 
@@ -226,7 +230,7 @@ function wrapper(plugin_info) {
                 const combinedMU = actions.fieldsCreatedMU.map(mu => `+${mu} MUs`).join(', ');
                 return {
                     type: 'headerOnly',
-                    headerMarkup: [...msgs[0][4].markup, ['TEXT', {plain: ` (${combinedMU})`}]]
+                    headerMarkup: [...msgs[0][4].markup, textMarkup(` (${combinedMU})`)]
                 };
             }
 
@@ -234,7 +238,7 @@ function wrapper(plugin_info) {
                 // Machina is able to link to multiple portals at the same time
                 return {
                     type: 'expandable',
-                    headerMarkup: msgs[0][4].markup.toSpliced(4, 1, ['TEXT', {plain: ` ${actions.linksCreated} portals`}])
+                    headerMarkup: msgs[0][4].markup.toSpliced(4, 1, textMarkup(` ${actions.linksCreated} portals`))
                 };
             }
 
@@ -243,7 +247,7 @@ function wrapper(plugin_info) {
                 // A flipcard produces multiple resonator destroyed messages
                 return {
                     type: 'headerOnly',
-                    headerMarkup: msgs[0][4].markup.toSpliced(1, 1, ['TEXT', {plain: ` destroyed ${actions.resonatorsDestroyed} Resonators on `}])
+                    headerMarkup: msgs[0][4].markup.toSpliced(1, 1, textMarkup(` destroyed ${actions.resonatorsDestroyed} Resonators on `))
                 };
             }
 
@@ -256,12 +260,12 @@ function wrapper(plugin_info) {
                 if (actions.portalsNeutralized === 1) {
                     return {
                         type: 'expandable',
-                        headerMarkup: [playerMarkup, ['TEXT', {plain: ' destroyed your Portal '}], portalMarkup, ['TEXT', {plain: ` with ${linksAndFieldsText}`}]]
+                        headerMarkup: [playerMarkup, textMarkup(' destroyed your Portal '), portalMarkup, textMarkup(` with ${linksAndFieldsText}`)]
                     };
                 } else {
                     return {
                         type: 'expandable',
-                        headerMarkup: [playerMarkup, ['TEXT', {plain: ` destroyed ${linksAndFieldsText} on `}], portalMarkup]
+                        headerMarkup: [playerMarkup, textMarkup(` destroyed ${linksAndFieldsText} on `), portalMarkup]
                     };
                 }
             }
